@@ -2,20 +2,20 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Pan Rise</title>
   <style>
-    *{margin:0;padding:0;box-sizing:border-box}
-    body{background:#1a1a1a;display:flex;justify-content:center;align-items:center;min-height:100vh;font-family:-apple-system,sans-serif;overflow:hidden;touch-action:none}
-    #game-container{position:relative;width:100%;max-width:480px;height:100vh;max-height:900px;background:#ffd6e0;overflow:hidden}
-    #gameCanvas{display:block;width:100%;height:100%}
-    #ui{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
-    #top-bar{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;background:rgba(255,255,255,.9);padding:8px 14px;border-radius:20px;font-weight:600;font-size:13px;color:#333;z-index:10}
-    #start-screen,#game-over{position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.65);display:flex;justify-content:center;align-items:center;pointer-events:all;z-index:100}
-    .modal{background:#fff;padding:35px 28px;border-radius:18px;text-align:center;max-width:300px}
-    h1,h2{color:#e91e63;margin-bottom:12px}
-    button{background:#e91e63;color:#fff;border:none;padding:12px 28px;border-radius:22px;font-size:16px;font-weight:600;cursor:pointer;margin:8px}
-    .hidden{display:none!important}
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #1a1a1a; }
+    #game-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #ffd6e0; }
+    #gameCanvas { display: block; width: 100%; height: 100%; }
+    #ui { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+    #top-bar { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; background: rgba(255,255,255,0.9); padding: 8px 12px; border-radius: 16px; font-weight: 600; font-size: 14px; z-index: 10; }
+    #start-screen, #game-over { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; pointer-events: auto; z-index: 50; }
+    .box { background: white; padding: 30px; border-radius: 16px; text-align: center; width: 80%; max-width: 300px; }
+    h1 { color: #e91e63; margin-bottom: 10px; }
+    button { background: #e91e63; color: white; border: none; padding: 14px 32px; border-radius: 30px; font-size: 18px; font-weight: 600; margin-top: 15px; }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -23,21 +23,20 @@
     <canvas id="gameCanvas"></canvas>
     <div id="ui">
       <div id="top-bar">
-        <div>Lives: <span id="lives">2</span></div>
-        <div>Height: <span id="height">0</span> cm</div>
-        <div>Best: <span id="best">0</span> cm</div>
+        <span>Lives: <b id="lives">2</b></span>
+        <span>Height: <b id="height">0</b> cm</span>
       </div>
       <div id="start-screen">
-        <div class="modal">
+        <div class="box">
           <h1>Pan Rise</h1>
-          <p>Tap to release the bacon and flip the pans!</p>
+          <p>Tap to release the bacon!</p>
           <button id="start-btn">Start</button>
         </div>
       </div>
       <div id="game-over" class="hidden">
-        <div class="modal">
-          <h2>Game Over</h2>
-          <p>Height: <span id="final">0</span> cm</p>
+        <div class="box">
+          <h1>Game Over</h1>
+          <p>Height: <b id="final">0</b> cm</p>
           <button id="revive-btn">Revive</button>
           <button id="reset-btn">Reset</button>
         </div>
@@ -50,134 +49,125 @@ const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const livesEl = document.getElementById('lives');
 const heightEl = document.getElementById('height');
-const bestEl = document.getElementById('best');
-const startScreen = document.getElementById('start-screen');
-const gameOverEl = document.getElementById('game-over');
 const finalEl = document.getElementById('final');
+const startScreen = document.getElementById('start-screen');
+const gameOver = document.getElementById('game-over');
 
-let W, H;
-let bacon, pans = [], cameraY = 0, heightCm = 0;
-let best = +localStorage.getItem('panBest') || 0;
+let W = window.innerWidth;
+let H = window.innerHeight;
+let bacon, pans = [], cam = 0, hCm = 0;
 let lives = 2, running = false, released = false;
-let last = 0, difficulty = 1, nextLife = 40;
+let last = 0;
 
-bestEl.textContent = best;
-
-function resize() {
-  const c = document.getElementById('game-container');
-  W = canvas.width = c.clientWidth || window.innerWidth;
-  H = canvas.height = c.clientHeight || window.innerHeight;
+function fit() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
 }
-window.addEventListener('resize', resize);
-resize();
-setTimeout(resize, 50);
-setTimeout(resize, 200);
+window.addEventListener('resize', fit);
+fit();
+setTimeout(fit, 100);
 
-function makePan(y, side) {
-  const w = Math.max(100, 180 - difficulty * 5);
-  const x = side === 'left' ? 30 : W - w - 30;
-  return { x, y, w, h: 22, flip: 0 };
+function makePan(y, left) {
+  const w = 140;
+  const x = left ? 40 : W - w - 40;
+  return { x, y, w, h: 20 };
 }
 
-function init() {
-  bacon = { x: W / 2, y: H * 0.35, vy: 0, r: 16, dangling: true };
+function startGame() {
+  fit();
+  bacon = { x: W/2, y: H*0.3, vy: 0, r: 18, dangling: true };
   pans = [];
-  cameraY = 0;
-  heightCm = 0;
+  cam = 0;
+  hCm = 0;
   lives = 2;
-  difficulty = 1;
-  nextLife = 40;
   released = false;
   running = true;
 
-  // First pan under the dangling bacon
-  pans.push(makePan(H * 0.55, 'center'));
-  pans[0].x = W / 2 - 80;
-  pans[0].w = 160;
+  // First pan
+  pans.push({ x: W/2 - 70, y: H*0.55, w: 140, h: 20 });
 
-  // Alternating pans above
-  for (let i = 1; i < 8; i++) {
-    pans.push(makePan(H * 0.55 - i * 130, i % 2 ? 'right' : 'left'));
+  // More pans
+  for (let i = 1; i < 10; i++) {
+    pans.push(makePan(H*0.55 - i*120, i % 2 === 0));
   }
 
   livesEl.textContent = lives;
-  heightEl.textContent = '0';
+  heightEl.textContent = 0;
   startScreen.classList.add('hidden');
-  gameOverEl.classList.add('hidden');
+  gameOver.classList.add('hidden');
 }
 
-function tap() {
+function onTap() {
   if (!running) return;
   if (!released) {
     released = true;
     bacon.dangling = false;
-    bacon.vy = -40;
+    bacon.vy = -30;
     return;
   }
-  // Flip / raise all pans
-  pans.forEach(p => {
-    p.y -= 140 + difficulty * 10;
-    p.flip = 1;
-  });
-  if (!bacon.dangling) bacon.y -= 140 + difficulty * 10;
-  cameraY -= 140 + difficulty * 10;
-  heightCm += 12 + difficulty;
+  pans.forEach(p => p.y -= 130);
+  bacon.y -= 130;
+  cam -= 130;
+  hCm += 10;
 }
 
 function update(dt) {
-  if (!running) return;
+  if (!running || !released) return;
 
-  if (released && !bacon.dangling) {
-    bacon.vy += 700 * dt;
-    bacon.y += bacon.vy * dt;
+  bacon.vy += 650 * dt;
+  bacon.y += bacon.vy * dt;
 
-    // Land on pans
-    for (const p of pans) {
-      if (bacon.vy > 0 &&
-          bacon.x > p.x && bacon.x < p.x + p.w &&
-          bacon.y + bacon.r > p.y &&
-          bacon.y + bacon.r < p.y + p.h + 14) {
-        bacon.y = p.y - bacon.r;
-        bacon.vy = -180 - difficulty * 20; // bounce
-        break;
-      }
+  for (const p of pans) {
+    if (bacon.vy > 0 && bacon.x > p.x && bacon.x < p.x + p.w &&
+        bacon.y + bacon.r > p.y && bacon.y + bacon.r < p.y + p.h + 10) {
+      bacon.y = p.y - bacon.r;
+      bacon.vy = -160;
+      break;
     }
   }
 
-  // Camera follow
-  const target = bacon.y - H * 0.45;
-  cameraY += (target - cameraY) * 3 * dt;
+  cam += (bacon.y - H*0.4 - cam) * 2 * dt;
+  heightEl.textContent = Math.floor(hCm);
 
-  heightEl.textContent = Math.floor(heightCm);
-  if (heightCm > best) {
-    best = heightCm;
-    bestEl.textContent = Math.floor(best);
-    localStorage.setItem('panBest', best);
-  }
-
-  if (heightCm >= nextLife) {
-    lives++;
-    livesEl.textContent = lives;
-    nextLife += 45;
-  }
-
-  difficulty = 1 + heightCm / 80;
-
-  // Spawn more pans
-  const highest = Math.max(...pans.map(p => p.y), -9999);
-  if (highest > cameraY - 200) {
-    const side = pans.length % 2 ? 'left' : 'right';
-    pans.push(makePan(highest - (120 + Math.random() * 40), side));
-  }
-  pans = pans.filter(p => p.y < cameraY + H + 300);
-
-  // Fall
-  if (bacon.y - cameraY > H + 60) {
+  if (bacon.y - cam > H + 40) {
     lives--;
     livesEl.textContent = Math.max(0, lives);
-    if (lives > 0) {
-      const safe = pans.find(p => p.y > cameraY + 40 && p.y < cameraY + H - 40);
-      if (safe) {
-        bacon.x = safe.x + safe.w / 2;
-        bacon.y = safe.y - bacon.r;
-        bacon.vy =
+    if (lives <= 0) {
+      running = false;
+      finalEl.textContent = Math.floor(hCm);
+      gameOver.classList.remove('hidden');
+    } else {
+      const p = pans.find(pp => pp.y > cam + 50 && pp.y < cam + H - 50);
+      if (p) {
+        bacon.x = p.x + p.w/2;
+        bacon.y = p.y - bacon.r;
+        bacon.vy = 0;
+      }
+    }
+  }
+}
+
+function draw() {
+  ctx.fillStyle = '#ffe4ec';
+  ctx.fillRect(0, 0, W, H);
+
+  pans.forEach(p => {
+    const y = p.y - cam;
+    if (y < -30 || y > H + 30) return;
+    ctx.fillStyle = '#111';
+    ctx.fillRect(p.x, y, p.w, p.h);
+    ctx.fillStyle = '#ffd54f';
+    ctx.fillRect(p.x - 8, y + 3, 16, p.h - 6);
+    ctx.fillRect(p.x + p.w - 8, y + 3, 16, p.h - 6);
+  });
+
+  if (!bacon) return;
+  const y = bacon.y - cam;
+  ctx.save();
+  ctx.translate(bacon.x, y);
+
+  if (bacon.dangling && !released) {
+    ctx.strokeStyle = '#666';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo
